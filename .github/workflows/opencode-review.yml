@@ -190,6 +190,7 @@ jobs:
       # агента, поэтому запрет публикации держится на списке разрешённых
       # команд, а не на правах токена.
       - name: Publish review summary
+        if: steps.budget.outputs.allowed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -255,4 +256,4 @@ jobs:
               printf '%s\n' "- Израсходовано попыток: $USED"
             fi
             printf '%s\n' "- Логи: $RUN_URL"
-          } | gh issue comment "$NUMBER" --body-file -
+          } | gh issue comment "$NUMBER" -R "$GITHUB_REPOSITORY" --body-file -

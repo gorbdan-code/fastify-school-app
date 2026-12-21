@@ -284,4 +284,4 @@ jobs:
               printf '%s\n' "- Израсходовано попыток: $USED"
             fi
             printf '%s\n' "- Логи: $RUN_URL"
-          } | gh issue comment "$NUMBER" --body-file -
+          } | gh issue comment "$NUMBER" -R "$GITHUB_REPOSITORY" --body-file -
