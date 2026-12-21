@@ -14,7 +14,7 @@ export default async (app, _opts) => {
     const { title } = req.query;
 
     const { rows: courses } = title
-      ? await db.query(`SELECT * FROM courses WHERE title ILIKE '%${title}%'`)
+      ? await db.query("SELECT * FROM courses WHERE title ILIKE $1", [`%${title}%`])
       : await db.query("SELECT * FROM courses");
 
     return res.view("courses/index", { courses, flash: res.flash() });
