@@ -34,6 +34,16 @@ describe("courses", () => {
     expect(res.payload).toContain("JavaScript");
   });
 
+  it("отдаёт полный список при пустом фильтре по названию", async () => {
+    const full = await app.inject({ method: "GET", url: "/courses" });
+    const res = await app.inject({ method: "GET", url: "/courses?title=" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.payload).toContain("JavaScript");
+    expect(res.payload).toContain("Fastify");
+    expect(res.payload).toBe(full.payload);
+  });
+
   it("отдаёт 404 на несуществующий курс", async () => {
     const res = await app.inject({ method: "GET", url: "/courses/999" });
 
