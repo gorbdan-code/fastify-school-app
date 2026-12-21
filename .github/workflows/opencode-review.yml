@@ -96,6 +96,10 @@ jobs:
             echo "used=$used"
           } >> "$GITHUB_OUTPUT"
 
+          # Строка в логе задания: по ней результат проверки виден без шага
+          # отчёта, который публикуется только при остановке.
+          echo "budget: used=$used limit=$BUDGET_LIMIT allowed=$allowed reason=$reason"
+
           {
             echo "### Бюджет агента для #$NUMBER"
             echo
