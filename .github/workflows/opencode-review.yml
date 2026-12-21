@@ -114,11 +114,16 @@ jobs:
           fetch-depth: 0
 
       # CLI агента — инструмент раннера, а не зависимость приложения. Версия
-      # закреплена: обновление CLI меняет поведение агента и его вывод.
+      # закреплена: обновление CLI меняет поведение агента и его вывод. Кэш
+      # выключен: кэш задания, запущенного из комментария, не должен попадать
+      # в другие запуски.
       - name: Install OpenCode
         if: steps.budget.outputs.allowed == 'true'
         timeout-minutes: 5
-        run: npm install --global @opencode/cli@2.6.6
+        uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          install_args: opencode@2.6.6
+          cache: false
 
       - name: Call model
         id: model
@@ -158,7 +163,7 @@ jobs:
           PROMPT
           sed -i -e "s|__REPOSITORY__|$GITHUB_REPOSITORY|g" -e "s|__NUMBER__|$PR_NUMBER|g" "$prompt"
 
-          timeout -k 10s 600s opencode run --standalone --archived --print-logs --log-level info --model minimax/MiniMax-M4 --agent plan --format json \
+          timeout -k 10s 600s mise exec opencode@2.6.6 -- opencode run --standalone --archived --print-logs --log-level info --model minimax/MiniMax-M4 --agent plan --format json \
             "$(cat "$prompt")" < /dev/null | tee "$RUNNER_TEMP/opencode-review.jsonl"
           code=$?
           if [ "$code" -ne 0 ]; then
@@ -243,9 +248,9 @@ jobs:
           esac
 
           {
-            printf 'Авторевью остановлено: `%s`.\n\n' "$reason"
+            printf 'Авторевью остановлено: %s.\n\n' "$reason"
             printf '%s\n' "$text"
-            printf '\n- SHA: `%s`\n' "$SHA"
+            printf '\n- SHA: %s\n' "$SHA"
             if [ -n "$USED" ]; then
               printf '%s\n' "- Израсходовано попыток: $USED"
             fi
