@@ -13,6 +13,10 @@ const form = (payload) => ({
   payload: new URLSearchParams(payload).toString(),
 });
 
+// Значение фильтра кодируется целиком: в нём встречаются апостроф, пробелы и
+// знаки сравнения, а тест должен отправить в приложение ровно эту строку.
+const filter = (title) => `/courses?title=${encodeURIComponent(title)}`;
+
 // Сборка стилей проверяется прогоном: её отказ выглядит как успех, потому что
 // `main.css` оказывается на месте, а классов из шаблонов в нём нет, и страница
 // приходит без оформления.
@@ -84,6 +88,44 @@ describe("courses", () => {
 
     const list = await app.inject({ method: "GET", url: "/courses" });
     expect(list.payload).not.toContain("JavaScript");
+  });
+
+  it("фильтрует курсы по названию без учёта регистра", async () => {
+    const res = await app.inject({ method: "GET", url: filter("java") });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.payload).toContain("JavaScript");
+    expect(res.payload).not.toContain("Fastify");
+  });
+
+  // Значение фильтра подставлялось в текст SQL конкатенацией, поэтому
+  // апостроф ломал запрос, а инъекция обходила условие и выводила строки чужой
+  // таблицы. Тесты ниже падают на конкатенации и проходят на
+  // параметризованном запросе.
+  it("не ломается на апострофе в фильтре", async () => {
+    const res = await app.inject({ method: "GET", url: filter("O'Brien") });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.payload).not.toContain("JavaScript");
+  });
+
+  it("не обходит фильтр через инъекцию", async () => {
+    const res = await app.inject({ method: "GET", url: filter("' OR 1=1 --") });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.payload).not.toContain("JavaScript");
+    expect(res.payload).not.toContain("Fastify");
+  });
+
+  it("не выводит данные пользователей через инъекцию", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: filter("' UNION SELECT id, password, email FROM users --"),
+    });
+
+    expect(res.statusCode).toBe(200);
+    // В базе лежит пользователь с паролем `admin` и почтой `admin@example.com`.
+    expect(res.payload).not.toContain("admin");
   });
 });
 
