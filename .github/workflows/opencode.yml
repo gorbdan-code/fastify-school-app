@@ -188,7 +188,9 @@ jobs:
           # нельзя. Всё остальное разрешено флагом --auto.
           OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"question","resource":"*","effect":"deny"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"}]}'
         run: |
-          set -uo pipefail
+          # GitHub запускает шаг с bash -e. errexit выключается, чтобы забрать
+          # код возврата агента и записать причину остановки.
+          set +e -u -o pipefail
           echo "called=true" >> "$GITHUB_OUTPUT"
 
           # Шаблон без подстановки переменных: значения репозитория и номера
@@ -221,6 +223,11 @@ jobs:
             printf '%s\n' "Comment:"
             printf '%s\n' "$COMMENT_BODY"
           } >> "$prompt"
+
+          if [ ! -s "$prompt" ]; then
+            echo "reason=agent_failed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
 
           timeout -k 10s 600s mise exec opencode@2.6.6 -- opencode run --standalone --auto --archived --model minimax/MiniMax-M4 "$(cat "$prompt")" < /dev/null
           code=$?

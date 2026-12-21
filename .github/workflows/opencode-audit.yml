@@ -51,8 +51,10 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p .audit
-          osv-scanner scan source --lockfile pnpm-lock.yaml --format json > .audit/osv-report.json 2> .audit/osv-stderr.log
-          code=$?
+          # Шаг запускается с bash -e, поэтому код возврата сканера забирается
+          # через ||: код 1 означает находки, а не сбой шага.
+          code=0
+          osv-scanner scan source --lockfile pnpm-lock.yaml --format json > .audit/osv-report.json 2> .audit/osv-stderr.log || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           {
             echo "### Сканер зависимостей"
@@ -90,7 +92,9 @@ jobs:
           # задать некому. Вне репозитория агент не читает.
           OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"edit","resource":"*","effect":"deny"},{"action":"shell","resource":"*","effect":"deny"},{"action":"shell","resource":"gh issue list *","effect":"allow"},{"action":"shell","resource":"gh issue view *","effect":"allow"},{"action":"shell","resource":"gh issue create *","effect":"allow"},{"action":"shell","resource":"gh issue comment *","effect":"allow"},{"action":"shell","resource":"gh issue edit *","effect":"allow"},{"action":"shell","resource":"gh label list *","effect":"allow"},{"action":"shell","resource":"*--output*","effect":"deny"},{"action":"shell","resource":"* --remove-label *","effect":"deny"},{"action":"shell","resource":"* --add-assignee *","effect":"deny"},{"action":"shell","resource":"* --remove-assignee *","effect":"deny"},{"action":"shell","resource":"* --milestone *","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"external_directory","resource":"*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"}]}'
         run: |
-          set -uo pipefail
+          # GitHub запускает шаг с bash -e. errexit выключается, чтобы забрать
+          # код возврата агента и записать причину остановки.
+          set +e -u -o pipefail
           echo "called=true" >> "$GITHUB_OUTPUT"
 
           # Шаблон без подстановки переменных: значения репозитория, ссылки на
@@ -122,6 +126,11 @@ jobs:
             printf '%s\n' "$TRAINING_REPORT" >> "$prompt"
           fi
           sed -i -e "s|__REPOSITORY__|$GITHUB_REPOSITORY|g" -e "s|__RUN_URL__|$RUN_URL|g" -e "s|__SCAN_CODE__|$SCAN_CODE|g" "$prompt"
+
+          if [ ! -s "$prompt" ]; then
+            echo "reason=agent_failed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
 
           timeout -k 10s 600s mise exec opencode@2.6.6 -- opencode run --standalone --auto --archived --print-logs --log-level info --model minimax/DeepSeek-Flash --format json \
             "$(cat "$prompt")" < /dev/null | tee "$RUNNER_TEMP/audit.jsonl"

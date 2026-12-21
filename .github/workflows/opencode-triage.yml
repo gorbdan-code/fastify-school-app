@@ -61,7 +61,9 @@ jobs:
           # лейблы и пишет комментарий.
           OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"edit","resource":"*","effect":"deny"},{"action":"shell","resource":"*","effect":"deny"},{"action":"shell","resource":"gh issue list *","effect":"allow"},{"action":"shell","resource":"gh issue view *","effect":"allow"},{"action":"shell","resource":"gh issue edit *","effect":"allow"},{"action":"shell","resource":"gh issue comment *","effect":"allow"},{"action":"shell","resource":"gh label list *","effect":"allow"},{"action":"shell","resource":"*--output*","effect":"deny"},{"action":"shell","resource":"gh issue edit * --title *","effect":"deny"},{"action":"shell","resource":"gh issue edit * --body *","effect":"deny"},{"action":"shell","resource":"* --remove-label *","effect":"deny"},{"action":"shell","resource":"* --add-assignee *","effect":"deny"},{"action":"shell","resource":"* --remove-assignee *","effect":"deny"},{"action":"shell","resource":"* --milestone *","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"read","resource":"*.env","effect":"deny"},{"action":"read","resource":"*.env.*","effect":"deny"},{"action":"external_directory","resource":"*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"}]}'
         run: |
-          set -uo pipefail
+          # GitHub запускает шаг с bash -e. errexit выключается, чтобы забрать
+          # код возврата агента и записать причину остановки.
+          set +e -u -o pipefail
           echo "called=true" >> "$GITHUB_OUTPUT"
 
           # Шаблон без подстановки переменных: значения репозитория и номера
@@ -88,6 +90,11 @@ jobs:
             printf '\n%s\n' "Issue body:"
             printf '%s\n' "$BODY"
           } >> "$prompt"
+
+          if [ ! -s "$prompt" ]; then
+            echo "reason=agent_failed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
 
           timeout -k 10s 420s mise exec opencode@2.6.6 -- opencode run --standalone --auto --archived --model minimax/DeepSeek-Flash "$(cat "$prompt")" < /dev/null \
             | tee "$RUNNER_TEMP/opencode-triage.txt"
